@@ -410,7 +410,7 @@ def test_new_product_no_duplicate_adds_new():
 
 def test_product_str():
     product = make_product("Телефон", price=80, quantity=15)
-    assert str(product) == "Телефон, 80 руб. Остаток: 15 шт."
+    assert str(product) == "Телефон, 80 руб... Остаток: 15 шт."
 
 
 def test_product_str_reflects_current_price():

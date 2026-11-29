@@ -91,7 +91,7 @@ class BaseProduct(ABC):
 
 
 class Product(ReprMixin, BaseProduct):
-    """Конкретный продукт магазина."""
+    """Конкретный продукт магазина..."""
 
     def __init__(
         self,
@@ -158,7 +158,7 @@ class Smartphone(Product):
 
 
 class LawnGrass(Product):
-    """Трава газонная — наследник Product."""
+    """Трава газонная — наследник Product"""
 
     def __init__(
         self,
@@ -201,3 +201,4 @@ class Category:
     def __str__(self) -> str:
         total_quantity = sum(p.quantity for p in self.__products)
         return f"{self.name}, количество продуктов: {total_quantity} шт."
+
