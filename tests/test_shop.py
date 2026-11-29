@@ -9,6 +9,7 @@ from product_category_project.shop import (BaseProduct, Category, LawnGrass,
 # Фикстуры и фабрики
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def reset_product_count():
     original = Category.product_count
