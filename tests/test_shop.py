@@ -2,13 +2,18 @@
 
 import pytest
 
-from product_category_project.shop import (BaseProduct, Category, LawnGrass,
-                                           Product, ReprMixin, Smartphone)
+from product_category_project.shop import (
+    BaseProduct,
+    Category,
+    LawnGrass,
+    Product,
+    Smartphone,
+)
+
 
 # ---------------------------------------------------------------------------
-# Фикстуры и фабрики
+# Фикстуры
 # ---------------------------------------------------------------------------
-
 
 @pytest.fixture
 def reset_product_count():
@@ -19,177 +24,140 @@ def reset_product_count():
 
 
 def make_product(
-    name="Телефон",
-    description="Смартфон",
-    price=50000,
-    quantity=5,
-):
+    name: str = "Телефон",
+    description: str = "Смартфон",
+    price: int = 50000,
+    quantity: int = 5,
+) -> Product:
     return Product(name, description, price, quantity)
 
 
-def make_smartphone(
-    name="iPhone",
-    description="Смартфон",
-    price=80000,
-    quantity=3,
-    efficiency=9.5,
-    model="15 Pro",
-    memory=256,
-    color="Чёрный",
-):
-    return Smartphone(
-        name, description, price, quantity,
-        efficiency=efficiency, model=model,
-        memory=memory, color=color,
-    )
-
-
-def make_lawn_grass(
-    name="Газон",
-    description="Трава газонная",
-    price=500,
-    quantity=100,
-    country="Россия",
-    germination_period="10 дней",
-    color="Зелёный",
-):
-    return LawnGrass(
-        name, description, price, quantity,
-        country=country,
-        germination_period=germination_period,
-        color=color,
-    )
-
-
 # ---------------------------------------------------------------------------
-# Задание 1: BaseProduct и иерархия
+# Базовые классы и наследование
 # ---------------------------------------------------------------------------
 
 def test_base_product_is_abstract():
     with pytest.raises(TypeError):
-        BaseProduct("x", "y", 100, 1)
+        BaseProduct("x", "y", 1, 1)  # type: ignore[abstract]
 
 
-def test_base_product_is_abc():
-    from abc import ABC
-    assert issubclass(BaseProduct, ABC)
-
-
-def test_smartphone_inherits_only_from_product():
-    assert Smartphone.__bases__ == (Product,)
-
-
-def test_lawn_grass_inherits_only_from_product():
-    assert LawnGrass.__bases__ == (Product,)
-
-
-def test_product_inherits_from_base_product():
+def test_product_is_subclass_of_base():
     assert issubclass(Product, BaseProduct)
 
 
-def test_base_product_declares_abstract_str():
-    assert "__str__" in BaseProduct.__abstractmethods__
+def test_smartphone_is_subclass_of_product():
+    assert issubclass(Smartphone, Product)
 
 
-def test_base_product_declares_abstract_add():
-    assert "__add__" in BaseProduct.__abstractmethods__
+def test_lawn_grass_is_subclass_of_product():
+    assert issubclass(LawnGrass, Product)
 
 
-def test_smartphone_inherits_base_functionality():
-    phone = make_smartphone(name="iPhone", price=80000, quantity=3)
-    assert phone.name == "iPhone"
-    assert phone.price == 80000
-    assert phone.quantity == 3
-    assert str(phone) == "iPhone, 80000 руб. Остаток: 3 шт."
+def test_mixin_prints_on_creation(capsys):
+    Product("Товар", "Описание", 100, 1)
+    captured = capsys.readouterr()
+    assert "Создан объект класса Product" in captured.out
 
 
-def test_lawn_grass_inherits_base_functionality():
-    grass = make_lawn_grass(name="Газон", price=500, quantity=100)
-    assert grass.name == "Газон"
-    assert grass.price == 500
-    assert str(grass) == "Газон, 500 руб. Остаток: 100 шт."
+def test_mixin_prints_subclass_name(capsys):
+    Smartphone("iPhone", "d", 100_000, 5, 98.5, "A3090", 256, "black")
+    captured = capsys.readouterr()
+    assert "Создан объект класса Smartphone" in captured.out
 
 
 # ---------------------------------------------------------------------------
-# Задание 2: миксин печатает repr при создании
+# Задание 1: ValueError при нулевом количестве
 # ---------------------------------------------------------------------------
 
-def test_repr_mixin_in_product_mro():
-    assert ReprMixin in Product.__mro__
-
-
-def test_repr_mixin_in_smartphone_mro():
-    assert ReprMixin in Smartphone.__mro__
-
-
-def test_repr_mixin_in_lawn_grass_mro():
-    assert ReprMixin in LawnGrass.__mro__
-
-
-def test_mixin_prints_on_product_creation(capsys):
-    Product("Продукт1", "Описание продукта", 1200, 10)
-    captured = capsys.readouterr()
-
-    expected = "Product('Продукт1', 'Описание продукта', 1200, 10)"
-    assert captured.out.strip() == expected
-
-
-def test_mixin_prints_on_smartphone_creation(capsys):
-    Smartphone(
-        "iPhone", "Смартфон", 80000, 3,
-        9.5, "15 Pro", 256, "Чёрный",
+def test_product_zero_quantity_raises():
+    with pytest.raises(ValueError) as exc_info:
+        Product("Товар", "Описание", 100, 0)
+    assert "Товар с нулевым количеством не может быть добавлен" in str(
+        exc_info.value
     )
+
+
+def test_product_negative_quantity_raises():
+    with pytest.raises(ValueError):
+        Product("Товар", "Описание", 100, -1)
+
+
+def test_smartphone_zero_quantity_raises():
+    with pytest.raises(ValueError):
+        Smartphone("iPhone", "d", 100_000, 0, 98.5, "A3090", 256, "black")
+
+
+def test_lawn_grass_zero_quantity_raises():
+    with pytest.raises(ValueError):
+        LawnGrass("Газон", "d", 500, 0, "Россия", "14 дней", "green")
+
+
+def test_no_logging_on_failed_creation(capsys):
+    """Если создание провалилось, миксин не должен ничего печатать."""
+    with pytest.raises(ValueError):
+        Product("Товар", "Описание", 100, 0)
     captured = capsys.readouterr()
-
-    expected = (
-        "Smartphone('iPhone', 'Смартфон', 80000, 3, "
-        "9.5, '15 Pro', 256, 'Чёрный')"
-    )
-    assert captured.out.strip() == expected
+    assert "Создан объект" not in captured.out
 
 
-def test_mixin_prints_on_lawn_grass_creation(capsys):
-    LawnGrass(
-        "Газон", "Трава", 500, 100,
-        "Россия", "10 дней", "Зелёный",
-    )
-    captured = capsys.readouterr()
+# ---------------------------------------------------------------------------
+# Задание 2: average_price
+# ---------------------------------------------------------------------------
 
-    expected = (
-        "LawnGrass('Газон', 'Трава', 500, 100, "
-        "'Россия', '10 дней', 'Зелёный')"
-    )
-    assert captured.out.strip() == expected
+def test_average_price_empty_category():
+    category = Category("Пустая")
+    assert category.average_price() == 0
 
 
-def test_mixin_prints_per_instance(capsys):
-    Product("A", "d", 100, 1)
-    Product("B", "d", 200, 2)
-    captured = capsys.readouterr()
-
-    lines = captured.out.strip().splitlines()
-    assert len(lines) == 2
-    assert "Product('A', 'd', 100, 1)" == lines[0]
-    assert "Product('B', 'd', 200, 2)" == lines[1]
+def test_average_price_one_product():
+    category = Category("Электроника")
+    category.add_product(make_product(price=1000, quantity=5))
+    assert category.average_price() == 1000
 
 
-def test_mixin_repr_format_public():
-    product = Product("Продукт1", "Описание", 1200, 10)
-    # repr доступен как магический метод независимо от print при создании
-    assert repr(product) == "Product('Продукт1', 'Описание', 1200, 10)"
+def test_average_price_multiple_products():
+    category = Category("Электроника")
+    category.add_product(make_product(price=1000, quantity=5))
+    category.add_product(make_product(price=2000, quantity=3))
+    category.add_product(make_product(price=3000, quantity=1))
+    # (1000 + 2000 + 3000) / 3 = 2000
+    assert category.average_price() == 2000
+
+
+def test_average_price_uses_prices_not_total():
+    """Средняя именно по ценам, а не по стоимости (price * quantity)."""
+    category = Category("Электроника")
+    category.add_product(make_product(price=100, quantity=100))
+    category.add_product(make_product(price=200, quantity=1))
+    # (100 + 200) / 2 = 150, а не (10000 + 200) / 2
+    assert category.average_price() == 150
+
+
+def test_average_price_after_add():
+    category = Category("Электроника")
+    assert category.average_price() == 0
+    category.add_product(make_product(price=500, quantity=2))
+    assert category.average_price() == 500
 
 
 # ---------------------------------------------------------------------------
 # Приватные атрибуты
 # ---------------------------------------------------------------------------
 
-def test_category_products_is_private():
+def test_product_price_is_private():
+    product = make_product()
     with pytest.raises(AttributeError):
-        _ = Category("Электроника").__products
+        _ = product.__price
+
+
+def test_category_products_is_private():
+    category = Category("Электроника")
+    with pytest.raises(AttributeError):
+        _ = category.__products
 
 
 # ---------------------------------------------------------------------------
-# Category.add_product и product_count
+# add_product и product_count
 # ---------------------------------------------------------------------------
 
 def test_add_product_returns_none(reset_product_count):
@@ -205,55 +173,31 @@ def test_add_product_increments_product_count(reset_product_count):
 
 
 def test_product_count_shared_between_instances(reset_product_count):
-    a = Category("A")
-    b = Category("B")
+    a = Category("Электроника")
+    b = Category("Бытовая техника")
     a.add_product(make_product("Телефон"))
     b.add_product(make_product("Чайник"))
     assert Category.product_count == 2
 
 
-def test_add_product_accepts_smartphone(reset_product_count):
-    category = Category("Электроника")
-    category.add_product(make_smartphone())
-    assert Category.product_count == 1
-
-
-def test_add_product_accepts_lawn_grass(reset_product_count):
-    category = Category("Сад")
-    category.add_product(make_lawn_grass())
-    assert Category.product_count == 1
-
-
-@pytest.mark.parametrize(
-    "bad_value",
-    [42, "строка", None, 3.14, [1, 2], object()],
-)
-def test_add_product_rejects_non_product(reset_product_count, bad_value):
-    category = Category("Электроника")
-    with pytest.raises(TypeError):
-        category.add_product(bad_value)
-    assert Category.product_count == 0
-
-
-def test_add_product_rejects_base_product(reset_product_count):
-    category = Category("Электроника")
-    with pytest.raises(TypeError):
-        category.add_product(BaseProduct.__new__(BaseProduct))
-
-
 # ---------------------------------------------------------------------------
-# Category.products и Category.__str__
+# Category.products
 # ---------------------------------------------------------------------------
 
 def test_products_getter_empty():
     assert Category("Электроника").products == ""
 
 
+def test_products_getter_single_product():
+    category = Category("Электроника")
+    category.add_product(make_product("Телефон", price=50000, quantity=5))
+    assert category.products == "Телефон, 50000 руб. Остаток: 5 шт.\n"
+
+
 def test_products_getter_multiple_products():
     category = Category("Электроника")
     category.add_product(make_product("Телефон", price=50000, quantity=5))
     category.add_product(make_product("Ноутбук", price=100000, quantity=2))
-
     expected = (
         "Телефон, 50000 руб. Остаток: 5 шт.\n"
         "Ноутбук, 100000 руб. Остаток: 2 шт.\n"
@@ -261,31 +205,11 @@ def test_products_getter_multiple_products():
     assert category.products == expected
 
 
-def test_products_getter_uses_product_str():
-    category = Category("Электроника")
-    product = make_product("Телефон", price=50000, quantity=5)
-    category.add_product(product)
-    assert category.products == f"{product}\n"
-
-
-def test_category_str_empty():
-    expected = "Электроника, количество продуктов: 0 шт."
-    assert str(Category("Электроника")) == expected
-
-
-def test_category_str_sums_quantities_not_positions():
-    category = Category("Электроника")
-    category.add_product(make_product("Телефон", quantity=5))
-    category.add_product(make_product("Ноутбук", quantity=2))
-    expected = "Электроника, количество продуктов: 7 шт."
-    assert str(category) == expected
-
-
 # ---------------------------------------------------------------------------
-# Product.price — геттер и сеттер
+# Product.price: геттер и сеттер
 # ---------------------------------------------------------------------------
 
-def test_price_getter_returns_initial_value():
+def test_price_getter():
     assert make_product(price=50000).price == 50000
 
 
@@ -298,45 +222,48 @@ def test_price_setter_accepts_positive(monkeypatch):
 
 def test_price_setter_rejects_zero(capsys):
     product = make_product(price=50000)
-    capsys.readouterr()  # очищаем вывод миксина
     product.price = 0
     captured = capsys.readouterr()
-    msg = "Цена не должна быть нулевая или отрицательная"
-    assert msg in captured.out
+    assert "Цена не должна быть нулевая или отрицательная" in captured.out
     assert product.price == 50000
 
 
 def test_price_setter_rejects_negative(capsys):
     product = make_product(price=50000)
-    capsys.readouterr()
     product.price = -100
     captured = capsys.readouterr()
-    msg = "Цена не должна быть нулевая или отрицательная"
-    assert msg in captured.out
+    assert "Цена не должна быть нулевая или отрицательная" in captured.out
     assert product.price == 50000
 
 
-def test_price_setter_lower_price_confirmed(monkeypatch):
+def test_price_setter_lower_confirmed(monkeypatch):
     product = make_product(price=50000)
     monkeypatch.setattr("builtins.input", lambda _: "y")
     product.price = 40000
     assert product.price == 40000
 
 
-def test_price_setter_lower_price_declined(monkeypatch):
+def test_price_setter_lower_declined(monkeypatch):
     product = make_product(price=50000)
     monkeypatch.setattr("builtins.input", lambda _: "n")
     product.price = 40000
     assert product.price == 50000
 
 
+def test_price_setter_uppercase_y_accepted(monkeypatch):
+    product = make_product(price=50000)
+    monkeypatch.setattr("builtins.input", lambda _: "Y")
+    product.price = 40000
+    assert product.price == 40000
+
+
 def test_price_setter_equal_price_no_prompt(monkeypatch):
     product = make_product(price=50000)
 
-    def fail_input(_):
+    def fail(_):
         raise AssertionError("input не должен вызываться при равной цене")
 
-    monkeypatch.setattr("builtins.input", fail_input)
+    monkeypatch.setattr("builtins.input", fail)
     product.price = 50000
     assert product.price == 50000
 
@@ -354,133 +281,111 @@ def test_new_product_creates_instance():
     }
     product = Product.new_product(data)
     assert isinstance(product, Product)
-    assert (
-        product.name,
-        product.description,
-        product.price,
-        product.quantity,
-    ) == ("Телефон", "Смартфон", 50000, 5)
+    assert product.name == "Телефон"
+    assert product.price == 50000
+    assert product.quantity == 5
 
 
 def test_new_product_merges_duplicate():
     existing = make_product("Телефон", price=50000, quantity=5)
     data = {
         "name": "Телефон",
-        "description": "Смартфон",
+        "description": "Новый",
         "price": 60000,
         "quantity": 3,
     }
-    result = Product.new_product(data, [existing])
+    result = Product.new_product(data, products=[existing])
     assert result is existing
     assert existing.quantity == 8
     assert existing.price == 60000
 
 
-def test_new_product_keeps_higher_price_on_duplicate(monkeypatch):
+def test_new_product_keeps_higher_price(monkeypatch):
     existing = make_product("Телефон", price=70000, quantity=5)
-    monkeypatch.setattr("builtins.input", lambda _: "n")
     data = {
         "name": "Телефон",
-        "description": "Смартфон",
+        "description": "Новый",
         "price": 60000,
         "quantity": 3,
     }
-    result = Product.new_product(data, [existing])
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    result = Product.new_product(data, products=[existing])
     assert result is existing
     assert existing.quantity == 8
     assert existing.price == 70000
 
 
-def test_new_product_no_duplicate_adds_new():
-    existing = make_product("Телефон")
+def test_new_product_no_duplicate():
+    existing = make_product("Телефон", price=50000, quantity=5)
     data = {
         "name": "Ноутбук",
         "description": "Игровой",
         "price": 100000,
         "quantity": 2,
     }
-    result = Product.new_product(data, [existing])
+    result = Product.new_product(data, products=[existing])
     assert result is not existing
     assert result.name == "Ноутбук"
     assert existing.quantity == 5
 
 
 # ---------------------------------------------------------------------------
-# Product.__str__
+# __str__ / __add__
 # ---------------------------------------------------------------------------
 
 def test_product_str():
-    product = make_product("Телефон", price=80, quantity=15)
-    assert str(product) == "Телефон, 80 руб... Остаток: 15 шт."
+    assert str(make_product("Телефон", price=80, quantity=15)) == (
+        "Телефон, 80 руб. Остаток: 15 шт."
+    )
 
 
-def test_product_str_reflects_current_price():
-    product = make_product("Телефон", price=80, quantity=15)
-    product.price = 100
-    assert str(product) == "Телефон, 100 руб. Остаток: 15 шт."
+def test_smartphone_str():
+    phone = Smartphone("iPhone", "d", 100_000, 5, 98.5, "A3090", 256, "black")
+    text = str(phone)
+    for part in ("iPhone", "A3090", "black", "256", "100000 руб."):
+        assert part in text
 
 
-# ---------------------------------------------------------------------------
-# Product.__add__
-# ---------------------------------------------------------------------------
+def test_lawn_grass_str():
+    grass = LawnGrass("Газон", "d", 500, 100, "Россия", "14 дней", "green")
+    text = str(grass)
+    for part in ("Газон", "Россия", "14 дней", "green"):
+        assert part in text
+
+
+def test_category_str_empty():
+    assert str(Category("Электроника")) == (
+        "Электроника, количество продуктов: 0 шт."
+    )
+
+
+def test_category_str_sums_quantities():
+    category = Category("Электроника")
+    category.add_product(make_product("Телефон", quantity=5))
+    category.add_product(make_product("Ноутбук", quantity=2))
+    assert str(category) == "Электроника, количество продуктов: 7 шт."
+
 
 def test_product_add():
-    a = Product("A", "o", 100, 10)
-    b = Product("B", "o", 200, 2)
+    a = Product("A", "d", 100, 10)
+    b = Product("B", "d", 200, 2)
     assert a + b == 1400
-
-
-def test_product_add_is_commutative():
-    a = Product("A", "o", 100, 10)
-    b = Product("B", "o", 200, 2)
-    assert a + b == b + a == 1400
+    assert b + a == 1400
 
 
 def test_product_add_returns_int():
-    a = Product("A", "o", 100, 10)
-    b = Product("B", "o", 200, 2)
-    assert isinstance(a + b, int)
+    a = Product("A", "d", 100, 10)
+    b = Product("B", "d", 200, 2)
+    result = a + b
+    assert isinstance(result, int)
+    assert result == 1400
 
 
-def test_product_add_zero_quantity():
-    a = Product("A", "o", 100, 0)
-    b = Product("B", "o", 200, 3)
-    assert a + b == 600
-
-
-def test_product_add_with_itself():
-    a = Product("A", "o", 100, 10)
-    assert a + a == 2000
-
-
-def test_smartphone_add_smartphone():
-    a = make_smartphone(price=80000, quantity=3)
-    b = make_smartphone(name="Samsung", price=60000, quantity=2)
-    assert a + b == 80000 * 3 + 60000 * 2
-
-
-def test_lawn_grass_add_lawn_grass():
-    a = make_lawn_grass(price=500, quantity=100)
-    b = make_lawn_grass(name="Газон 2", price=700, quantity=50)
-    assert a + b == 500 * 100 + 700 * 50
-
-
-@pytest.mark.parametrize(
-    "make_a, make_b",
-    [
-        (make_smartphone, make_lawn_grass),
-        (make_lawn_grass, make_smartphone),
-        (make_product, make_smartphone),
-        (make_smartphone, make_product),
-        (make_product, make_lawn_grass),
-        (make_lawn_grass, make_product),
-    ],
-)
-def test_add_different_classes_raises(make_a, make_b):
-    a = make_a()
-    b = make_b()
-    with pytest.raises(TypeError):
-        _ = a + b
+def test_product_add_single_quantity():
+    # Quantity=0 теперь запрещён, поэтому минимальная валидная — 1.
+    a = Product("A", "d", 100, 1)
+    b = Product("B", "d", 200, 3)
+    assert a + b == 100 + 600
 
 
 # ---------------------------------------------------------------------------
@@ -489,14 +394,18 @@ def test_add_different_classes_raises(make_a, make_b):
 
 def test_full_scenario(reset_product_count):
     category = Category("Электроника")
-    phone = make_smartphone(price=80000, quantity=3)
-    laptop = Product("Ноутбук", "Игровой", 100000, 2)
+
+    phone = Product.new_product(
+        {"name": "Телефон", "description": "d", "price": 50000, "quantity": 5}
+    )
+    laptop = Product.new_product(
+        {"name": "Ноутбук", "description": "d", "price": 100000, "quantity": 2}
+    )
 
     category.add_product(phone)
     category.add_product(laptop)
 
     assert Category.product_count == 2
-    assert str(category) == "Электроника, количество продуктов: 5 шт."
-    assert "iPhone, 80000 руб. Остаток: 3 шт." in category.products
-    assert "Ноутбук, 100000 руб. Остаток: 2 шт." in category.products
-    assert phone + phone == 80000 * 3 * 2
+    assert str(category) == "Электроника, количество продуктов: 7 шт."
+    assert phone + laptop == 50000 * 5 + 100000 * 2
+    assert category.average_price() == (50000 + 100000) / 2

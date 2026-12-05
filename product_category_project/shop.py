@@ -1,56 +1,27 @@
 """
-Модуль магазина.
+Модуль магазина: BaseProduct, миксин, Product, Smartphone,
+LawnGrass и Category с подсчётом средней цены.
 
-Реализовано:
-- абстрактный базовый класс BaseProduct;
-- класс-миксин ReprMixin — печатает в консоль класс и параметры
-  созданного объекта;
-- класс Product (наследник ReprMixin и BaseProduct);
-- классы-наследники Product: Smartphone и LawnGrass;
-- класс Category с приватным списком товаров;
-- вся механика предыдущих домашних заданий.
+Исключения:
+- ValueError при создании товара с quantity <= 0;
+- ZeroDivisionError перехватывается в Category.average_price().
 """
 
 from __future__ import annotations
 
-import inspect
 from abc import ABC, abstractmethod
 
 
-class ReprMixin:
-    """Миксин: при создании объекта печатает его класс и параметры."""
+class CreationLoggerMixin:
+    """Миксин: печатает в консоль информацию о создании объекта."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        print(repr(self))
-
-    def __repr__(self) -> str:
-        sig = inspect.signature(type(self).__init__)
-        parts: list[str] = []
-        for name, param in sig.parameters.items():
-            if name == "self":
-                continue
-            if param.kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                continue
-            try:
-                value = getattr(self, name)
-            except AttributeError:
-                continue
-            parts.append(repr(value))
-        return f"{type(self).__name__}({', '.join(parts)})"
+        print(f"Создан объект класса {self.__class__.__name__}")
 
 
-class BaseProduct(ABC):
-    """Абстрактный базовый класс продукта.
-
-    Содержит общую для всех продуктов функциональность:
-    атрибуты name, description, _price, quantity,
-    свойство price с геттером и сеттером,
-    абстрактные методы __str__ и __add__.
-    """
+class BaseProduct(CreationLoggerMixin, ABC):
+    """Абстрактный базовый класс товара"""
 
     def __init__(
         self,
@@ -59,10 +30,15 @@ class BaseProduct(ABC):
         price: int,
         quantity: int,
     ) -> None:
-        self.name = name
-        self.description = description
-        self._price = price
-        self.quantity = quantity
+        if quantity <= 0:
+            raise ValueError(
+                "Товар с нулевым количеством не может быть добавлен"
+            )
+        super().__init__()  # ← запускает логирование из миксина
+        self.name: str = name
+        self.description: str = description
+        self._price: int = price
+        self.quantity: int = quantity
 
     @property
     def price(self) -> int:
@@ -73,12 +49,10 @@ class BaseProduct(ABC):
         if new_price <= 0:
             print("Цена не должна быть нулевая или отрицательная")
             return
-
         if new_price < self._price:
             answer = input("Понизить цену? y/n: ")
             if answer.lower() != "y":
                 return
-
         self._price = new_price
 
     @abstractmethod
@@ -86,28 +60,19 @@ class BaseProduct(ABC):
         ...
 
     @abstractmethod
-    def __add__(self, other: "BaseProduct") -> int:
+    def __add__(self, other: BaseProduct) -> int:
         ...
 
 
-class Product(ReprMixin, BaseProduct):
-    """Конкретный продукт магазина..."""
-
-    def __init__(
-        self,
-        name: str,
-        description: str,
-        price: int,
-        quantity: int,
-    ) -> None:
-        super().__init__(name, description, price, quantity)
+class Product(BaseProduct):
+    """Универсальный товар"""
 
     @classmethod
     def new_product(
         cls,
         product_data: dict,
-        products: list["Product"] | None = None,
-    ) -> "Product":
+        products: list[BaseProduct] | None = None,
+    ) -> Product:
         name = product_data["name"]
         description = product_data["description"]
         price = product_data["price"]
@@ -119,23 +84,19 @@ class Product(ReprMixin, BaseProduct):
                     product.quantity += quantity
                     if price > product.price:
                         product.price = price
-                    return product
+                    return product  # type: ignore[return-value]
 
         return cls(name, description, price, quantity)
 
     def __str__(self) -> str:
         return f"{self.name}, {self.price} руб. Остаток: {self.quantity} шт."
 
-    def __add__(self, other: "BaseProduct") -> int:
-        if type(self) is not type(other):
-            raise TypeError(
-                "Складывать можно только товары одного и того же класса"
-            )
+    def __add__(self, other: BaseProduct) -> int:
         return self.price * self.quantity + other.price * other.quantity
 
 
 class Smartphone(Product):
-    """Смартфон — наследник Product."""
+    """Смартфон"""
 
     def __init__(
         self,
@@ -148,17 +109,21 @@ class Smartphone(Product):
         memory: int,
         color: str,
     ) -> None:
-        # Доп. атрибуты ставим ДО super().__init__, чтобы миксин
-        # напечатал полную информацию об объекте.
-        self.efficiency = efficiency
-        self.model = model
-        self.memory = memory
-        self.color = color
         super().__init__(name, description, price, quantity)
+        self.efficiency: float = efficiency
+        self.model: str = model
+        self.memory: int = memory
+        self.color: str = color
+
+    def __str__(self) -> str:
+        return (
+            f"{self.name} ({self.model}, {self.color}, {self.memory} ГБ), "
+            f"{self.price} руб. Остаток: {self.quantity} шт."
+        )
 
 
 class LawnGrass(Product):
-    """Трава газонная — наследник Product"""
+    """Газонная трава"""
 
     def __init__(
         self,
@@ -170,10 +135,17 @@ class LawnGrass(Product):
         germination_period: str,
         color: str,
     ) -> None:
-        self.country = country
-        self.germination_period = germination_period
-        self.color = color
         super().__init__(name, description, price, quantity)
+        self.country: str = country
+        self.germination_period: str = germination_period
+        self.color: str = color
+
+    def __str__(self) -> str:
+        return (
+            f"{self.name} ({self.country}, {self.color}, "
+            f"срок всхожести: {self.germination_period}), "
+            f"{self.price} руб. Остаток: {self.quantity} шт."
+        )
 
 
 class Category:
@@ -182,15 +154,10 @@ class Category:
     product_count: int = 0
 
     def __init__(self, name: str) -> None:
-        self.name = name
-        self.__products: list[Product] = []
+        self.name: str = name
+        self.__products: list[BaseProduct] = []
 
-    def add_product(self, product: Product) -> None:
-        if not isinstance(product, Product):
-            raise TypeError(
-                "В категорию можно добавлять только объекты Product "
-                "и его наследников"
-            )
+    def add_product(self, product: BaseProduct) -> None:
         self.__products.append(product)
         Category.product_count += 1
 
@@ -198,6 +165,15 @@ class Category:
     def products(self) -> str:
         return "".join(f"{product}\n" for product in self.__products)
 
+    def average_price(self) -> float:
+        """Средняя цена товаров категории. Пустая категория → 0."""
+        try:
+            return sum(product.price for product in self.__products) / len(
+                self.__products
+            )
+        except ZeroDivisionError:
+            return 0
+
     def __str__(self) -> str:
-        total_quantity = sum(p.quantity for p in self.__products)
+        total_quantity = sum(product.quantity for product in self.__products)
         return f"{self.name}, количество продуктов: {total_quantity} шт."
