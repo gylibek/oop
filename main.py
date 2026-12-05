@@ -1,4 +1,4 @@
-"""Демонстрация работы магазина. Запуск: python main.py"""
+"""Демонстрация работы магазина. Запуск: python main.py."""
 
 from product_category_project.shop import (
     Category,

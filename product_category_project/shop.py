@@ -166,7 +166,7 @@ class Category:
         return "".join(f"{product}\n" for product in self.__products)
 
     def average_price(self) -> float:
-        """Средняя цена товаров категории. Пустая категория → 0."""
+        """Средняя цена товаров категории. Пустая категория → 0.."""
         try:
             return sum(product.price for product in self.__products) / len(
                 self.__products
